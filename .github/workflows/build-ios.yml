@@ -7,7 +7,11 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-13, macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +53,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$RUNNER_TEMP/WalletSim.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/Payload/"
-          cd "$RUNNER_TEMP" && zip -r "$GITHUB_WORKSPACE/WalletBalanceSimulator-unsigned.ipa" Payload
+          cd "$RUNNER_TEMP" && zip -r "$GITHUB_WORKSPACE/WalletBalanceSimulator-unsigned-${{ matrix.os }}.ipa" Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WalletBalanceSimulator-unsigned-IPA
-          path: WalletBalanceSimulator-unsigned.ipa
+          name: WalletBalanceSimulator-unsigned-IPA-${{ matrix.os }}
+          path: WalletBalanceSimulator-unsigned-${{ matrix.os }}.ipa
           if-no-files-found: error
