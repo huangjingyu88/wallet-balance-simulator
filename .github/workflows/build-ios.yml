@@ -32,7 +32,9 @@ jobs:
           cd ios/App
           /usr/bin/sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj
           /usr/bin/sed -i '' "s/platform :ios, '14.0'/platform :ios, '15.0'/" Podfile || true
-          cat >> Podfile <<'RUBY'
+          /usr/bin/perl -0pi -e 's/post_install do \|installer\|\n\s*assertDeploymentTarget\(installer\)\nend\s*\n//' Podfile || true
+          if ! grep -q "post_install do" Podfile; then
+            cat >> Podfile <<'RUBY'
 
           post_install do |installer|
             installer.pods_project.targets.each do |target|
@@ -42,6 +44,7 @@ jobs:
             end
           end
           RUBY
+          fi
           echo "--- Podfile ---"; cat Podfile
 
       - name: Generate app icon and splash screen

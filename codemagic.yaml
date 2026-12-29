@@ -18,12 +18,15 @@ workflows:
       - name: Raise iOS deployment target to 15.0
         script: |
           # Capacitor 7's template still targets iOS 14.0, while current Xcode
-          # only supports deployment targets >= 15.0. Bump both the App target
-          # and every CocoaPods target.
+          # only supports deployment targets >= 15.0. Bump the App target and
+          # every CocoaPods target. CocoaPods allows only ONE post_install
+          # hook, so remove Capacitor's generated hook before appending ours.
           cd ios/App
           /usr/bin/sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj
           /usr/bin/sed -i '' "s/platform :ios, '14.0'/platform :ios, '15.0'/" Podfile || true
-          cat >> Podfile <<'RUBY'
+          /usr/bin/perl -0pi -e 's/post_install do \|installer\|\n\s*assertDeploymentTarget\(installer\)\nend\s*\n//' Podfile || true
+          if ! grep -q "post_install do" Podfile; then
+            cat >> Podfile <<'RUBY'
 
           post_install do |installer|
             installer.pods_project.targets.each do |target|
@@ -33,6 +36,7 @@ workflows:
             end
           end
           RUBY
+          fi
           echo "--- Podfile ---"; cat Podfile
       - name: Generate app icon and splash screen
         script: |
