@@ -15,6 +15,25 @@ workflows:
           npx cap init "钱包余额模拟器" com.sun.jyc.fakewallet --web-dir=www
           npx cap add ios
           npx cap sync ios
+      - name: Raise iOS deployment target to 15.0
+        script: |
+          # Capacitor 7's template still targets iOS 14.0, while current Xcode
+          # only supports deployment targets >= 15.0. Bump both the App target
+          # and every CocoaPods target.
+          cd ios/App
+          /usr/bin/sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj
+          /usr/bin/sed -i '' "s/platform :ios, '14.0'/platform :ios, '15.0'/" Podfile || true
+          cat >> Podfile <<'RUBY'
+
+          post_install do |installer|
+            installer.pods_project.targets.each do |target|
+              target.build_configurations.each do |config|
+                config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+              end
+            end
+          end
+          RUBY
+          echo "--- Podfile ---"; cat Podfile
       - name: Generate app icon and splash screen
         script: |
           npm install -D @capacitor/assets --no-audit --no-fund
