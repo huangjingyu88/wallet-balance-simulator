@@ -7,27 +7,18 @@ workflows:
       cocoapods: default
       node: 20.19.0
     scripts:
-      - name: Install pnpm
-        script: |
-          corepack enable
-          corepack prepare pnpm@9.1.0 --activate
       - name: Add Capacitor iOS platform (build-time only)
         script: |
-          # The repo is a static web app (www/); the Capacitor iOS wrapper
-          # is generated here at build time, so the committed source stays
-          # exactly the web app.
-          pnpm add @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
-          pnpm exec cap init "钱包余额模拟器" com.sun.jyc.fakewallet --web-dir=www
-          pnpm exec cap add ios
-          pnpm exec cap sync ios
+          # Use npm rather than pnpm: the Codemagic builder home has a
+          # package.json with a "packageManager" field that makes pnpm refuse.
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 --no-audit --no-fund
+          npx cap init "钱包余额模拟器" com.sun.jyc.fakewallet --web-dir=www
+          npx cap add ios
+          npx cap sync ios
       - name: Generate app icon and splash screen
         script: |
-          # Reads assets/icon.png (1024x1024) and assets/splash.png
-          # (2732x2732) from the repo root; icon art is the original
-          # Android launcher icon. Installed as a dev dependency so the
-          # step does not depend on the npx cache.
-          pnpm add -D @capacitor/assets
-          pnpm exec capacitor-assets generate \
+          npm install -D @capacitor/assets --no-audit --no-fund
+          npx capacitor-assets generate \
             --iconBackgroundColor '#FFFFFF' \
             --splashBackgroundColor '#181F27'
       - name: Install CocoaPods dependencies
