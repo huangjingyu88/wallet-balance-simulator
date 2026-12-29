@@ -1,0 +1,59 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Add Capacitor iOS platform (build time only)
+        run: |
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          npx cap init "钱包余额模拟器" com.sun.jyc.fakewallet --web-dir=www
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Generate app icon and splash screen
+        run: |
+          npm install -D @capacitor/assets
+          npx capacitor-assets generate \
+            --iconBackgroundColor '#FFFFFF' \
+            --splashBackgroundColor '#181F27'
+
+      - name: Install CocoaPods dependencies
+        run: cd ios/App && pod install --repo-update
+
+      - name: Build iOS without code signing
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            archive -archivePath "$RUNNER_TEMP/WalletSim.xcarchive"
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/WalletSim.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP" && zip -r "$GITHUB_WORKSPACE/WalletBalanceSimulator-unsigned.ipa" Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WalletBalanceSimulator-unsigned-IPA
+          path: WalletBalanceSimulator-unsigned.ipa
+          if-no-files-found: error
